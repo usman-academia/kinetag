@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinetag</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='7' r='4' fill='%234aa8ff'/><path d='M16 11v10M16 14l-7 5M16 14l7 5M16 21l-5 8M16 21l5 8' stroke='%2336c46b' stroke-width='3' stroke-linecap='round' fill='none'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="logo">◉</span> Kinetag</div>
+  <form id="folderForm" class="folder" title="Folder of images to label">
+    <input id="folderInput" spellcheck="false" placeholder="/path/to/images">
+    <button type="submit">Open</button>
+  </form>
+  <label class="btn" title="Copy images into the open folder">Upload<input id="uploadInput" type="file" accept="image/*" multiple hidden></label>
+  <select id="schemaSelect" title="Keypoint set"></select>
+  <button id="prefillBtn" title="Load model predictions for this image (P)">Pre-fill</button>
+  <button id="exportBtn" class="primary" title="Write one COCO keypoints file for the folder">Export COCO</button>
+  <button id="helpBtn" title="Shortcuts (H)">?</button>
+</header>
+
+<main>
+  <aside id="left">
+    <div class="side-head">
+      <span>Images</span><span id="progress" class="muted"></span>
+    </div>
+    <input id="filterInput" class="filter" placeholder="Filter…" spellcheck="false">
+    <div class="filters">
+      <button data-f="all" class="on">All</button><button data-f="empty">Empty</button><button data-f="partial">Partial</button><button data-f="done">Done</button>
+    </div>
+    <ul id="imageList"></ul>
+  </aside>
+
+  <section id="stage">
+    <canvas id="canvas"></canvas>
+    <canvas id="loupe" class="hidden"></canvas>
+    <div id="hud"></div>
+    <div id="empty" class="hidden">
+      <p>No images here yet.</p>
+      <p class="muted">Open a folder above, or use <b>Upload</b>.</p>
+    </div>
+  </section>
+
+  <aside id="right">
+    <div class="side-head"><span>Swimmers</span>
+      <span><button id="newPersonBtn" title="New swimmer (N)">+ New</button>
+      <button id="boxBtn" title="Draw a box (B)">Box</button>
+      <button id="delPersonBtn" title="Delete swimmer (Del)">Delete</button></span>
+    </div>
+    <ul id="personList"></ul>
+    <div class="side-head"><span>Points</span><span class="muted" id="pointCount"></span></div>
+    <ul id="kpList"></ul>
+  </aside>
+</main>
+
+<footer id="bar">
+  <span id="saveState">—</span>
+  <span id="imgInfo"></span>
+  <span id="cursorInfo"></span>
+  <span id="zoomInfo"></span>
+  <span class="muted">Click: visible · Shift+click: occluded · S: not in picture · Right click: undo · H: help</span>
+</footer>
+
+<div id="toast"></div>
+
+<div id="ctxMenu" class="ctx hidden">
+  <div class="ctx-title" id="ctxTitle"></div>
+  <div id="ctxMain">
+    <button data-a="rename">Rename…</button>
+    <button data-a="remove" class="danger">Remove</button>
+  </div>
+  <form id="ctxRename" class="hidden">
+    <input id="ctxInput" spellcheck="false">
+    <div class="row"><button type="submit" class="primary">Rename</button><button type="button" data-a="cancel">Cancel</button></div>
+  </form>
+  <div id="ctxRemove" class="hidden">
+    <p>Move this image and its labels to <code>kinetag_trash/</code>?</p>
+    <div class="row"><button data-a="confirm-remove" class="danger">Remove</button><button data-a="cancel">Cancel</button></div>
+  </div>
+</div>
+
+<div id="help" class="modal hidden">
+  <div class="card">
+    <h2>Kinetag shortcuts</h2>
+    <table>
+      <tr><td>Left click</td><td>Place the next point (visible)</td></tr>
+      <tr><td>Shift + left click</td><td>Place the next point as occluded / guessed</td></tr>
+      <tr><td>S</td><td>Skip the next point: not in picture</td></tr>
+      <tr><td>Right click</td><td>Undo the last change (each click undoes one more)</td></tr>
+      <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo</td></tr>
+      <tr><td>Drag a point</td><td>Move a point of the current swimmer (a magnifier shows beside it)</td></tr>
+      <tr><td>Right click an image in the list</td><td>Rename or remove it (removed images go to <code>kinetag_trash/</code>)</td></tr>
+      <tr><td>Click a point name</td><td>Redo that point next (Esc to cancel)</td></tr>
+      <tr><td>Scroll down / up, Ctrl + +, Ctrl + −</td><td>Zoom in / out at the cursor</td></tr>
+      <tr><td>Hold Space + left drag, or middle drag</td><td>Pan (move the image)</td></tr>
+      <tr><td>F or Ctrl+0</td><td>Fit image</td></tr>
+      <tr><td>A / D or ← / →</td><td>Previous / next image</td></tr>
+      <tr><td>N</td><td>New swimmer</td></tr>
+      <tr><td>B, then drag</td><td>Box for a new swimmer (or for the current one if it has no points yet)</td></tr>
+      <tr><td>Shift+B, then drag</td><td>Redraw the current swimmer's box</td></tr>
+      <tr><td>Tab / Shift+Tab</td><td>Next / previous swimmer</td></tr>
+      <tr><td>Delete</td><td>Delete the current swimmer</td></tr>
+      <tr><td>L</td><td>Show / hide point names</td></tr>
+      <tr><td>P</td><td>Pre-fill from model predictions</td></tr>
+      <tr><td>Ctrl+S</td><td>Save now (it also autosaves)</td></tr>
+    </table>
+    <p class="muted">Labels are saved in <code>kinetag_labels/</code> inside the image folder, in full-frame pixels.
+      Visibility: 2 visible, 1 occluded, 0 not in picture (COCO convention).</p>
+    <button id="helpClose">Close</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
